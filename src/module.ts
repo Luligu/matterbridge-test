@@ -426,7 +426,8 @@ export class TestPlatform extends MatterbridgeDynamicPlatform {
       this.addPowerSource(outletServerFlat, 'wired');
       // Unix seconds; Matter.js converts to the Matter epoch when encoding.
       const endTimestamp = Math.floor(Date.now() / 1000);
-      const startTimestamp = endTimestamp - this.config.setUpdateInterval;
+      // Clamp the start so endTimestamp >= startTimestamp + 1 holds even when the update interval is 0.
+      const startTimestamp = Math.floor(Math.min(endTimestamp - this.config.setUpdateInterval, endTimestamp - 1));
       this.addElectricalMeasurements(
         outletServerFlat,
         PowerTopology.Feature.NodeTopology,
@@ -720,7 +721,10 @@ export class TestPlatform extends MatterbridgeDynamicPlatform {
       // Start one second after the previous period end, using Unix timestamps in seconds.
       const previous = outletServerFlat.getAttribute(ElectricalEnergyMeasurement, 'periodicEnergyImported', outletServerFlat.log);
       const endTimestamp = Math.floor(Date.now() / 1000);
-      const startTimestamp = previous?.endTimestamp === undefined ? endTimestamp - this.config.setUpdateInterval : previous.endTimestamp + 1;
+      // Clamp the start so endTimestamp >= startTimestamp + 1 always holds (interval 0, callbacks in the same second, clock stepping back).
+      const startTimestamp = Math.floor(
+        Math.min(previous?.endTimestamp === undefined ? endTimestamp - this.config.setUpdateInterval : previous.endTimestamp + 1, endTimestamp - 1),
+      );
       // Estimate imported energy in mWh from the current power in mW and elapsed seconds.
       const activePower = outletServerFlat.getAttribute(ElectricalPowerMeasurement, 'activePower', outletServerFlat.log);
       const energyImported = {

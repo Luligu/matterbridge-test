@@ -438,6 +438,12 @@ describe('TestPlatform', () => {
       { energyImported: { ...cumulativeImported, endTimestamp: nextStart + 1 }, energyExported: { ...cumulativeExported, endTimestamp: nextStart + 1 } },
       flatOutlet.log,
     );
+    // A clock stepping back before the previous period end still publishes a valid period (end >= start + 1).
+    nowSpy.mockReturnValue((nextStart - 5) * 1000);
+    await testPlatform.intervalHandler();
+    const clampedMeasurement = { energy: 0, startTimestamp: nextStart - 6, endTimestamp: nextStart - 5 };
+    expect(flatOutlet.getAttribute(ElectricalEnergyMeasurement, 'periodicEnergyImported')).toEqual(clampedMeasurement);
+    expect(flatOutlet.getAttribute(ElectricalEnergyMeasurement, 'periodicEnergyExported')).toEqual(clampedMeasurement);
     // Subsequent manual callbacks must also represent distinct measurement periods.
     let callbackTime = (nextStart + 1) * 1000;
     nowSpy.mockImplementation(() => {
